@@ -1,0 +1,2 @@
+# One project name per line: the name of the project HKX without .hkx
+MyCreatureProject

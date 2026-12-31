@@ -1,0 +1,56 @@
+[size=5][b]AnimDataLoader[/b][/size]
+
+[b]Lets several new creature mods work together, without merging animation files.[/b]
+
+Skyrim reads the animation data of all creatures from two big files. A new creature with its own animations must be listed in both. When two creature mods each bring their own copy, only one copy is used. The creatures from the other mod then swim or walk around but never attack.
+
+With AnimDataLoader, each creature mod brings only its own small data files. This SKSE plugin adds them all to the game's data while Skyrim loads. It changes no files on your disk.
+
+[size=4][b]Do I need this?[/b][/size]
+Only if a creature mod lists it as a requirement. On its own it adds nothing to the game. It also does not fix older creature mods: those need a new version made for it.
+
+[size=4][b]Requirements[/b][/size]
+[list]
+[*]Skyrim Special Edition [b]1.7.104[/b]. On any other version the plugin does nothing.
+[*][url=https://skse.silverlock.org/]SKSE64[/url] for that version (tested with 2.3.1)
+[/list]
+
+[size=4][b]Installation[/b][/size]
+Install the main file with your mod manager and start the game through SKSE. The load order does not matter, because there is no ESP. You can remove it at any time, but creatures that need it will stop attacking.
+
+[size=4][b]Compatibility[/b][/size]
+[list]
+[*]Mods that still ship the full animationdatasinglefile.txt and animationsetdatasinglefile.txt can stay installed. The plugin adds to whichever copy wins.
+[*]It only adds new creatures. It does not change existing ones or combine two mods that edit the same creature.
+[*]It has not been tested together with Nemesis, Pandora or FNIS.
+[/list]
+
+[size=4][b]A creature does not attack?[/b][/size]
+Open [i]Documents/My Games/Skyrim Special Edition/SKSE/AnimDataLoader.log[/i]. It lists every creature that was added, and the reason for every one that was skipped. Please include this log when you report a problem.
+
+[size=4][b]For creature authors[/b][/size]
+Download the authors' kit from the optional files. It has a guide, a complete example and a small tool for the file hashes. In short:
+[list]
+[*]Ship your creature's own small files under meshes/animationdata and meshes/animationsetdata, loose or in your BSA.
+[*]Add a loose one-line text file in SKSE/Plugins/AnimDataLoader with your project name.
+[*]Do not ship the two single files.
+[/list]
+The plugin checks every file before the game sees it. A creature with a mistake is skipped and explained in the log, and the others still load.
+
+[size=4][b]What has been tested[/b][/size]
+[list]
+[*]In game: two new creatures at the same time, one from loose files and one from a BSA. Both were added and attack. Without the plugin they do not attack.
+[*]Outside the game: all 429 creature and object projects in the game's own files pass the plugin's checks, and damaged files are skipped without affecting other creatures.
+[/list]
+
+[size=4][b]Source code[/b][/size]
+The full source is in the optional files and on [url=https://github.com/Gobsnek/AnimDataLoader]GitHub[/url].
+
+[size=4][b]License[/b][/size]
+GPL-3.0 with modding exception. You may change and share the plugin, as long as you share your source code under the same license. The exception allows use together with Skyrim, SKSE64 and other mods. Creature authors may use the example files under any terms.
+
+[size=4][b]Use of AI[/b][/size]
+The code, tests and documentation were written with AI tools (Claude and Codex). The plugin was tested in game by the author.
+
+[size=4][b]Credits[/b][/size]
+Made by Gobsnek. Thanks to the SKSE team.

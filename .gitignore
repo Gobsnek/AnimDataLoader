@@ -1,0 +1,7 @@
+out/
+dist/
+__pycache__/
+# The game's own files belong to Bethesda and must never be committed.
+animationdatasinglefile.txt
+animationsetdatasinglefile.txt
+*.bsa
