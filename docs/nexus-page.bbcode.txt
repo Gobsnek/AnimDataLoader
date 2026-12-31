@@ -42,7 +42,9 @@ The plugin checks every file before the game sees it. A creature with a mistake 
 
 [size=4][b]What has been tested[/b][/size]
 [list]
-[*]In game, with version 1.0: two new creatures at the same time, one from loose files and one from a BSA. Both were added and attack. Without the plugin they do not attack.
+[*]In game with Mod Organizer 2, version 1.1: three new creatures from three mods that each bring their own full single files, two with loose files and one in a BSA. Only one copy can win. The plugin added the other two creatures, and all three move and attack.
+[*]In the same run, it also added a creature from a mod made for the plugin, with small files only.
+[*]Without the plugin, new creatures whose data is missing do not attack.
 [*]Outside the game: all 429 creature and object projects in the game's own files pass the plugin's checks, and damaged files are skipped without affecting other creatures.
 [/list]
 
