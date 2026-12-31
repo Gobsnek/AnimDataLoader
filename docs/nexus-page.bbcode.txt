@@ -4,10 +4,10 @@
 
 Skyrim reads the animation data of all creatures from two big files. A new creature with its own animations must be listed in both. When two creature mods each bring their own copy, only one copy is used. The creatures from the other mod then swim or walk around but never attack.
 
-With AnimDataLoader, each creature mod brings only its own small data files. This SKSE plugin adds them all to the game's data while Skyrim loads. It changes no files on your disk.
+This SKSE plugin finds the creatures in every installed copy and adds the missing ones to the game's data while Skyrim loads. Creature mods do not need a new version for this. It changes no files on your disk.
 
 [size=4][b]Do I need this?[/b][/size]
-Only if a creature mod lists it as a requirement. On its own it adds nothing to the game. It also does not fix older creature mods: those need a new version made for it.
+If a creature mod lists it as a requirement, or if you use two or more mods that each bring their own animationdatasinglefile.txt. On its own it adds nothing to the game.
 
 [size=4][b]Requirements[/b][/size]
 [list]
@@ -20,8 +20,11 @@ Install the main file with your mod manager and start the game through SKSE. The
 
 [size=4][b]Compatibility[/b][/size]
 [list]
-[*]Mods that still ship the full animationdatasinglefile.txt and animationsetdatasinglefile.txt can stay installed. The plugin adds to whichever copy wins.
-[*]It only adds new creatures. It does not change existing ones or combine two mods that edit the same creature.
+[*][b]Mod Organizer 2:[/b] works by itself. All enabled mods of the open profile are read.
+[*][b]Vortex:[/b] works by itself with a normal deployment. [i]Not yet tested in a real Vortex installation.[/i]
+[*][b]BSA files:[/b] copies inside archives are read with every mod manager.
+[*][b]Manual installation:[/b] if one mod overwrote the loose files of another, the first copy is gone and cannot be read. Use a mod manager for such mods.
+[*]It only adds new creatures. If two mods change the same existing creature, the one that wins in your mod manager is used, as without the plugin. The log names the creatures whose other version was not used.
 [*]It has not been tested together with Nemesis, Pandora or FNIS.
 [/list]
 
@@ -33,13 +36,13 @@ Download the authors' kit from the optional files. It has a guide, a complete ex
 [list]
 [*]Ship your creature's own small files under meshes/animationdata and meshes/animationsetdata, loose or in your BSA.
 [*]Add a loose one-line text file in SKSE/Plugins/AnimDataLoader with your project name.
-[*]Do not ship the two single files.
+[*]Do not ship the two single files. Mods that already do keep working.
 [/list]
 The plugin checks every file before the game sees it. A creature with a mistake is skipped and explained in the log, and the others still load.
 
 [size=4][b]What has been tested[/b][/size]
 [list]
-[*]In game: two new creatures at the same time, one from loose files and one from a BSA. Both were added and attack. Without the plugin they do not attack.
+[*]In game, with version 1.0: two new creatures at the same time, one from loose files and one from a BSA. Both were added and attack. Without the plugin they do not attack.
 [*]Outside the game: all 429 creature and object projects in the game's own files pass the plugin's checks, and damaged files are skipped without affecting other creatures.
 [/list]
 

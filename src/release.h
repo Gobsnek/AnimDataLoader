@@ -2,5 +2,5 @@
 #pragma once
 #define ADL_NAME "AnimDataLoader"
 #define ADL_AUTHOR "Gobsnek"
-#define ADL_VERSION "1.0.0"
-#define ADL_VERSION_NUMBER (1u << 24 | 0u << 16 | 0u << 4)
+#define ADL_VERSION "1.1.0"
+#define ADL_VERSION_NUMBER (1u << 24 | 1u << 16 | 0u << 4)

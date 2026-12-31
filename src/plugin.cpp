@@ -7,6 +7,7 @@
 #include <iterator>
 #include "loader.h"
 #include "release.h"
+#include "sources.h"
 
 namespace {
 constexpr uint32_t runtime(uint32_t a, uint32_t b, uint32_t c) { return a << 24 | b << 16 | c << 4; }
@@ -66,6 +67,52 @@ void readManifests() {
     }
     logLine(std::to_string(files.size()) + " manifest(s), " + std::to_string(g.projects.size()) + " project(s)");
 }
+std::wstring modulePath(HMODULE m) {
+    std::wstring p(32768, L'\0');
+    p.resize(GetModuleFileNameW(m, p.data(), DWORD(p.size())));
+    return p;
+}
+// The instance that Mod Organizer has open: a named one from the registry, else the portable one in its own folder.
+adl::ModFolders mo2(const std::filesystem::path& program) {
+    std::vector<std::filesystem::path> places;
+    wchar_t name[512];
+    DWORD size = sizeof name;
+    PWSTR local = nullptr;
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Mod Organizer Team\\Mod Organizer", L"CurrentInstance", RRF_RT_REG_SZ, nullptr, name, &size) == ERROR_SUCCESS && *name &&
+        SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local)))
+        places.push_back(std::filesystem::path(local) / L"ModOrganizer" / name);
+    CoTaskMemFree(local);
+    places.push_back(program);
+    // Shortcuts can open another instance than the registry names, so accept only one that has this plugin among its enabled mods.
+    std::string problem;
+    for (auto& p : places) {
+        auto m = adl::mo2Mods(p);
+        for (auto& mod : m.mods) {
+            std::error_code e;
+            if (std::filesystem::exists(mod.second / L"SKSE\\Plugins\\" ADL_NAME ".dll", e)) return m;
+        }
+        problem += (problem.empty() ? "" : "; ") + (m.problem.empty() ? "this plugin is not among the enabled mods of " + adl::utf8(p) : m.problem);
+    }
+    return {{}, problem};
+}
+adl::Copies findCopies() {
+    const std::filesystem::path data = dataDir();
+    adl::ModFolders mods;
+    std::error_code e;
+    const char* manager = "no mod manager";
+    if (HMODULE m = GetModuleHandleW(L"usvfs_x64.dll")) { manager = "Mod Organizer 2"; mods = mo2(std::filesystem::path(modulePath(m)).parent_path()); }
+    else if (std::filesystem::exists(data / L"vortex.deployment.json", e)) { manager = "Vortex"; mods = adl::vortexMods(data); }
+    logLine(std::string("full files: ") + manager + ", " + std::to_string(mods.mods.size()) + " mod folder(s)" + (mods.problem.empty() ? "" : ", ERROR: " + mods.problem));
+    std::vector<std::filesystem::path> archives;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((data / L"*.bsa").c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do archives.push_back(data / fd.cFileName); while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    std::sort(archives.begin(), archives.end());
+    return adl::findCopies(mods, archives, logLine);
+}
 int openData(const char* p, adl::Stream** o, bool w, void* l) noexcept { return g.openSingle(false, p, o, w, l); }
 int openSet(const char* p, adl::Stream** o, bool w, void* l) noexcept { return g.openSingle(true, p, o, w, l); }
 
@@ -78,6 +125,7 @@ bool load(const SkseInterface* skse) {
     if (adl::callTarget(a) != open || adl::callTarget(b) != open) { logLine("ERROR, the game code is not as expected or another plugin changed it, nothing hooked"); return false; }
     g.open = reinterpret_cast<adl::OpenFn>(open);
     g.log = logLine;
+    g.findCopies = findCopies;
     readManifests();
     uint8_t* stubs = adl::allocNear(a);
     if (!stubs) { logLine("ERROR, no memory near the game code"); return false; }

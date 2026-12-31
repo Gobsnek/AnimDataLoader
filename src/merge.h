@@ -17,6 +17,23 @@ struct Result {
     std::vector<std::string> failed;  // projects skipped because of an error
 };
 
+// The two single files as one mod or archive ships them. Either may be missing.
+struct FullCopy { std::string label; std::optional<std::string> data, sets; };
+struct Copies { std::vector<FullCopy> list; FullCopy vanilla; };  // highest priority first; vanilla only to recognise edits
+
+// Second step, after the small files: adds creatures that the merged text lacks and a full copy has.
+class CopyMerge {
+public:
+    CopyMerge(Copies c, std::vector<std::string> smallProjects) : copies(std::move(c)), small(std::move(smallProjects)) {}
+    Result data(const std::string& merged, const Log& log);
+    Result sets(const std::string& merged, const Log& log);
+private:
+    struct Origin { std::string project; size_t copy; };
+    Copies copies;
+    std::vector<std::string> small, inData;
+    std::vector<Origin> origins;
+};
+
 bool validName(const std::string& project);
 std::vector<std::string> parseManifest(const std::string& text, const Log& log);
 Result mergeData(const std::string& base, const std::vector<std::string>& projects, const ReadFile& read, const Log& log);

@@ -6,6 +6,8 @@ With AnimDataLoader your mod ships only its own small text files and a one-line 
 
 It covers the animation data only. You still need the creature's HKX files (project, character, behaviour, skeleton, animations), meshes and plugin records.
 
+From version 1.1 on, the plugin also reads full single files from mods that ship them, so an existing mod does not have to change. The small files are still the better choice for a new mod: they work with every mod manager and with manual installs, take a few KB and never hide another mod's files.
+
 ## What to ship
 
 `MyCreatureProject` stands for the file name of your project HKX without `.hkx`. Paths are relative to `Data`. The folder `example` has a full set to copy.
@@ -18,7 +20,7 @@ It covers the animation data only. You still need the creature's HKX files (proj
 | `meshes/animationsetdata/MyCreatureProjectData/MyCreatureProject.txt` | List of set files, normally one line: `FullCharacter.txt` |
 | `meshes/animationsetdata/MyCreatureProjectData/FullCharacter.txt` | Attacks and animation files |
 
-- **Do not ship either single file.** If your mod contains one, your creature is already in it and the plugin leaves it alone, and you are back to conflicting with other mods.
+- **Do not ship either single file.** If yours wins, it hides the edits another mod makes to existing creatures, and players without the plugin are back to conflicts.
 - List AnimDataLoader as a requirement.
 - Use a project name that no vanilla creature and no other mod uses. Your own prefix helps.
 - The manifest must be a loose file. Everything under `meshes` can be loose or in your plugin's BSA. Both are tested in game.
@@ -129,8 +131,10 @@ Then fight the creature in game. Seeing it move is not enough.
 | `is already in the single file, left as it is` | An installed mod has a single file that lists this creature, so your small files were not used. Check that your own mod does not ship one |
 | `WARNING, ... is not a clip name in the AnimationData file` | The attack names a clip that does not exist, often `Attack_Bite` in one file and `Attack_Bite.hkx` in the other. That attack may not work |
 | `WARNING, ... uses motion number ...` | The clip points to a motion that is not in the boundanims file |
+| `added mycreatureproject from mod ...` | The creature came from a full single file in that mod, not from small files |
+| `has other data for ... existing project(s), not used` | That mod changes creatures that are already loaded in another version. Only one version can be used |
 | `has no set files, so it gets no attacks` | There are no `animationsetdata` files for it. Fine for a creature that never attacks |
-| `the installed single file is not valid` | A single file from another mod is damaged. No creature is added |
+| `the installed single file is not valid` | The winning single file is damaged. No creature is added |
 | `made for game version 1.7.104 only` | The game is another version, and the plugin does nothing |
 
 There is no log at all if SKSE did not load the plugin. The files are read when the game starts, so restart it after every change.

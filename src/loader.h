@@ -31,19 +31,31 @@ class Loader {
 public:
     OpenFn open = nullptr;
     std::vector<std::string> projects;
+    std::function<Copies()> findCopies;
     Log log = [](const std::string&) {};
 
     // Replaces *out by the merged text. On any problem the game gets its own file, freshly opened.
     int openSingle(bool set, const char* path, Stream** out, bool writable, void* location) noexcept {
-        if (!set) try { std::lock_guard lock(mutex); usable.clear(); } catch (...) {}  // nothing left over from an earlier load
+        if (!set) try { std::lock_guard lock(mutex); usable.clear(); copies.reset(); } catch (...) {}  // nothing left over from an earlier load
         const int rc = open(path, out, writable, location);
         if (rc || !*out || writable) { say(set, "ERROR, the game could not open its single file"); return rc; }
         Stream* mine = nullptr;
         try {
             std::lock_guard lock(mutex);
             // Sets only for projects whose movement data is in, so no creature is half registered.
+            if (!set) {
+                copies.reset();
+                Copies found;
+                if (findCopies) try { found = findCopies(); } catch (...) { say(set, "ERROR, could not look for full files of other mods"); }
+                if (!found.list.empty()) {
+                    std::vector<std::string> small = projects;
+                    for (auto& p : small) for (auto& c : p) if (c >= 'A' && c <= 'Z') c = char(c + 32);
+                    copies.emplace(std::move(found), std::move(small));
+                }
+            }
             const auto wanted = set ? usable : projects;
-            if (!wanted.empty()) mine = merged(set, *out, wanted);
+            if (!wanted.empty() || copies) mine = merged(set, *out, wanted);
+            if (set) copies.reset();  // several MB, not needed any more
         } catch (...) { say(set, "ERROR, unexpected problem, nothing added"); }
         Stream* old = *out;
         *out = nullptr;
@@ -55,6 +67,7 @@ public:
 private:
     std::mutex mutex;
     std::vector<std::string> usable;
+    std::optional<CopyMerge> copies;
 
     void say(bool set, const char* text) noexcept {
         try { log(std::string(set ? "animation sets: " : "animation data: ") + text); } catch (...) {}
@@ -66,17 +79,22 @@ private:
     }
     Stream* merged(bool set, Stream* original, const std::vector<std::string>& wanted) {
         auto base = readAll(original);
-        if (!base || base->empty()) { say(set, "ERROR, could not read the single file, nothing added"); return nullptr; }
+        if (!base || base->empty()) { say(set, "ERROR, could not read the single file, nothing added"); copies.reset(); return nullptr; }
         if (!set) {  // a set file the game cannot use would leave the creatures without attacks
             const auto sets = readFile("Meshes/AnimationSetDataSingleFile.txt");
-            if (!sets) { say(true, "ERROR, could not read the single file, nothing added to either file"); return nullptr; }
-            if (!checkSetBase(*sets, log)) return nullptr;
+            if (!sets) { say(true, "ERROR, could not read the single file, nothing added to either file"); copies.reset(); return nullptr; }
+            if (!checkSetBase(*sets, log)) { copies.reset(); return nullptr; }
         }
         auto r = (set ? mergeSet : mergeData)(*base, wanted, [this](const std::string& p) { return readFile(p); }, log);
-        if (!r.ok) return nullptr;
+        if (!r.ok) { copies.reset(); return nullptr; }
         std::vector<std::string> ok = r.present;
         ok.insert(ok.end(), r.added.begin(), r.added.end());
-        Stream* s = r.added.empty() ? nullptr : makeStream(std::make_shared<const std::string>(std::move(r.text)));
+        bool changed = !r.added.empty();
+        if (copies) {  // on a problem here the result of the small files stands
+            auto more = set ? copies->sets(r.text, log) : copies->data(r.text, log);
+            if (more.ok) { r.text = std::move(more.text); changed = changed || !more.added.empty(); } else copies.reset();
+        }
+        Stream* s = !changed ? nullptr : makeStream(std::make_shared<const std::string>(std::move(r.text)));
         if (!set) usable.swap(ok);
         return s;
     }

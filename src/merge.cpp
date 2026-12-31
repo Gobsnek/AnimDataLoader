@@ -3,6 +3,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
+#include <map>
 #include <set>
 #include <stdexcept>
 
@@ -400,6 +401,187 @@ Result mergeSet(const std::string& base, const Lines& projects, const ReadFile& 
         });
     } catch (const std::exception& e) {
         log(std::string("animation sets: ERROR, the installed single file is not valid, nothing added: ") + e.what());
+        return {};
+    }
+}
+
+namespace {
+struct Part { std::string name, key; size_t begin, end; };  // key: project name in lower case, without folder and .txt
+struct Full {
+    Lines lines;
+    std::vector<Part> parts;
+    std::map<std::string, size_t> index;
+    const Part* find(const std::string& key) const { auto i = index.find(key); return i == index.end() ? nullptr : &parts[i->second]; }
+};
+
+std::string keyOf(const std::string& name) {
+    std::string k = lower(name.substr(name.find_last_of("\\/") + 1));
+    if (k.size() > 4 && k.compare(k.size() - 4, 4, ".txt") == 0) k.resize(k.size() - 4);
+    return k;
+}
+
+Full split(const std::string& text, bool sets) {
+    Base b = readHead(text.compare(0, 3, "\xEF\xBB\xBF") == 0 ? text.substr(3) : text);
+    Full f;
+    Cursor c{b.lines, b.body};
+    for (auto& name : b.names) {
+        const size_t begin = c.i;
+        try {
+            if (sets) {
+                long n = c.count("set count", kCountMax);
+                for (long k = 0; k < n; ++k) c.text("set name");
+                for (long k = 0; k < n; ++k) walkSetBlock(c, false);
+            } else {
+                size_t n = size_t(c.count("block length", kCountMax)), s = c.i;
+                if (n < 3 || s + n > b.lines.size()) fail("bad block length");
+                long files = toInt(b.lines[s + 1], 0, long(n) - 3, "file count");
+                c.i = s + n;
+                if (toInt(b.lines[s + 2 + size_t(files)], 0, 1, "motion flag") == 1) {
+                    size_t m = size_t(c.count("motion block length", kCountMax));
+                    if (c.i + m > b.lines.size()) fail("bad motion block length");
+                    c.i += m;
+                }
+            }
+        } catch (const std::exception& e) { fail(name + ": " + e.what()); }
+        f.index.emplace(keyOf(name), f.parts.size());
+        f.parts.push_back({name, keyOf(name), begin, c.i});
+    }
+    while (c.i < b.lines.size() && b.lines[c.i].empty()) ++c.i;
+    if (c.i != b.lines.size()) fail("unexpected text after the last project");
+    f.lines = std::move(b.lines);
+    return f;
+}
+
+bool same(const Full& a, const Part& p, const Full& b, const Part& q) {
+    return p.end - p.begin == q.end - q.begin && std::equal(a.lines.begin() + long(p.begin), a.lines.begin() + long(p.end), b.lines.begin() + long(q.begin));
+}
+
+void checkCopiedData(const Full& f, const Part& p) {
+    if (p.name.size() > kNameMax) fail("project name too long");
+    const size_t n = size_t(toInt(f.lines[p.begin], 0, kCountMax, "block length")), s = p.begin + 1;
+    Lines d(f.lines.begin() + long(s), f.lines.begin() + long(s + n));
+    bool motion = false;
+    checkDataBlock(d, motion);
+    if (motion) checkMotionBlock(Lines(f.lines.begin() + long(s + n + 1), f.lines.begin() + long(p.end)));
+}
+
+void checkCopiedSets(const Full& f, const Part& p) {
+    if (p.name.size() > kNameMax) fail("project name too long");
+    const Lines s(f.lines.begin() + long(p.begin), f.lines.begin() + long(p.end));
+    checkLengths(s, kSetMax);
+    const size_t n = size_t(toInt(s[0], 0, kCountMax, "set count"));
+    checkLengths(Lines(s.begin() + 1, s.begin() + 1 + long(n)), kNameMax);
+}
+
+bool has(const Lines& l, const std::string& s) { return std::find(l.begin(), l.end(), s) != l.end(); }
+void quiet(const Log& log, const std::string& s) { try { log(s); } catch (...) {} }
+
+// Creatures the copy changes, if the winning file has another version of them. Nothing is done about these.
+void reportEdits(const Full& base, const Full& copy, const Full* vanilla, const std::string& label, const char* file, const Log& log) {
+    std::string names;
+    size_t n = 0;
+    for (auto& p : copy.parts) {
+        const Part* b = base.find(p.key);
+        if (!b || same(copy, p, base, *b)) continue;
+        const Part* v = vanilla ? vanilla->find(p.key) : nullptr;
+        if (v && same(copy, p, *vanilla, *v)) continue;
+        if (++n <= 8) names += (n > 1 ? ", " : "") + p.key;
+    }
+    if (n) quiet(log, std::string(file) + ": " + label + " has other data for " + std::to_string(n) + " existing project(s), not used because another version is already loaded: " + names + (n > 8 ? ", ..." : ""));
+}
+}  // namespace
+
+Result CopyMerge::data(const std::string& merged, const Log& log) {
+    const char* file = "animation data";
+    try {
+        const Full base = split(merged, false);
+        std::optional<Full> vanilla;
+        if (copies.vanilla.data) try { vanilla = split(*copies.vanilla.data, false); } catch (...) {}
+        Base head = readHead(merged);
+        Result r;
+        Lines names, extra;
+        std::set<std::string> known;
+        for (auto& p : base.parts) known.insert(p.key);
+        for (size_t k = 0; k < copies.list.size(); ++k) {
+            const auto& copy = copies.list[k];
+            if (!copy.data) { quiet(log, "full files: " + copy.label + " has no data file, only its attack sets can be used"); continue; }
+            try {
+                const Full f = split(*copy.data, false);
+                std::optional<Full> sets;
+                if (copy.sets) sets = split(*copy.sets, true);  // a damaged set file rules out the whole copy
+                for (auto& p : f.parts) {
+                    if (known.count(p.key)) continue;
+                    try {
+                        checkCopiedData(f, p);
+                        if (sets) if (auto* q = sets->find(p.key)) checkCopiedSets(*sets, *q);
+                        if (head.names.size() + names.size() + 1 > size_t(kCountMax)) fail("too many projects");
+                        const std::string message = std::string(file) + ": added " + p.key + " from " + copy.label + " (" + std::to_string(p.end - p.begin) + " lines)";
+                        Origin o{p.key, k};
+                        r.added.reserve(r.added.size() + 1); origins.reserve(origins.size() + 1); names.reserve(names.size() + 1); extra.reserve(extra.size() + p.end - p.begin);
+                        std::string added = p.key, name = p.name;
+                        Lines block(f.lines.begin() + long(p.begin), f.lines.begin() + long(p.end));
+                        known.insert(p.key);
+                        r.added.push_back(std::move(added)); origins.push_back(std::move(o)); names.push_back(std::move(name));
+                        for (auto& s : block) extra.push_back(std::move(s));
+                        quiet(log, message);
+                    } catch (const std::exception& e) {
+                        r.failed.push_back(p.key);
+                        quiet(log, std::string(file) + ": ERROR, skipped " + p.key + " from " + copy.label + ": " + e.what());
+                    }
+                }
+                reportEdits(base, f, vanilla ? &*vanilla : nullptr, copy.label, file, log);
+            } catch (const std::exception& e) { quiet(log, "full files: ERROR, " + copy.label + " skipped, its file is not valid: " + e.what()); }
+        }
+        inData.assign(known.begin(), known.end());
+        r.text = build(head, names, extra);
+        r.ok = true;
+        return r;
+    } catch (const std::exception& e) {
+        quiet(log, std::string("full files: ERROR, nothing added: ") + e.what());
+        return {};
+    }
+}
+
+Result CopyMerge::sets(const std::string& merged, const Log& log) {
+    const char* file = "animation sets";
+    try {
+        const Full base = split(merged, true);
+        std::optional<Full> vanilla;
+        if (copies.vanilla.sets) try { vanilla = split(*copies.vanilla.sets, true); } catch (...) {}
+        Base head = readHead(merged);
+        Result r;
+        Lines names, extra;
+        std::set<std::string> known;
+        for (auto& p : base.parts) known.insert(p.key);
+        for (size_t k = 0; k < copies.list.size(); ++k) {
+            const auto& copy = copies.list[k];
+            if (!copy.sets) continue;
+            try {
+                const Full f = split(*copy.sets, true);
+                for (auto& p : f.parts) {
+                    // Only with its movement data in, from the same copy. A small file creature without sets has none on purpose.
+                    if (known.count(p.key) || !has(inData, p.key)) continue;
+                    auto o = std::find_if(origins.begin(), origins.end(), [&](const Origin& x) { return x.project == p.key; });
+                    if (o != origins.end() ? o->copy != k : has(small, p.key)) continue;
+                    try {
+                        checkCopiedSets(f, p);
+                        if (head.names.size() + names.size() + 1 > size_t(kCountMax)) fail("too many projects");
+                        known.insert(p.key); names.push_back(p.name); r.added.push_back(p.key);
+                        extra.insert(extra.end(), f.lines.begin() + long(p.begin), f.lines.begin() + long(p.end));
+                        quiet(log, std::string(file) + ": added " + p.key + " from " + copy.label + " (" + std::to_string(p.end - p.begin) + " lines)");
+                    } catch (const std::exception& e) {
+                        r.failed.push_back(p.key);
+                        quiet(log, std::string(file) + ": ERROR, skipped " + p.key + " from " + copy.label + ": " + e.what());
+                    }
+                }
+                reportEdits(base, f, vanilla ? &*vanilla : nullptr, copy.label, file, log);
+            } catch (const std::exception& e) { quiet(log, "full files: ERROR, the set file of " + copy.label + " is not valid: " + e.what()); }
+        }
+        r.text = build(head, names, extra);
+        r.ok = true;
+        return r;
+    } catch (const std::exception& e) {
+        quiet(log, std::string("full files: ERROR, no attack sets added: ") + e.what());
         return {};
     }
 }

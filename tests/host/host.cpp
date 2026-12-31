@@ -2,6 +2,7 @@
 #include "../../src/patch.h"
 #include "../../src/stream.h"
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <iterator>
 using namespace adl;
@@ -15,6 +16,7 @@ int main(int, char** v) {
     if (a - 4 < space || o + 32 > space + sizeof space) return puts("layout"), 2;
     VirtualProtect(space, sizeof space, PAGE_EXECUTE_READWRITE, &old); writeStub(o, (void*)fakeOpen);
     for (auto* c : {a, s}) { const uint8_t f[] = {0x48,0x83,0xEC,0x28,0xE8,0,0,0,0,0x48,0x83,0xC4,0x28,0xC3}; memcpy(c - 4, f, sizeof f); int32_t d = int32_t(o - (c + 5)); memcpy(c + 1, &d, 4); }
+    if (auto* first = getenv("PRELOAD")) printf("preload %d\n", LoadLibraryA(first) != nullptr);  // e.g. an empty usvfs_x64.dll in a Mod Organizer folder
     HMODULE m = LoadLibraryA(v[1]); if (!m) return printf("load failed %lu\n", GetLastError()), 3;
     auto* ver = (uint32_t*)GetProcAddress(m, "SKSEPlugin_Version"); printf("version data %u, plugin %u, name %s, runtime %08x\n", ver[0], ver[1], (char*)(ver + 2), *(uint32_t*)((char*)ver + 8 + 256 + 256 + 252 + 8));
     struct { uint32_t a, r, e, i; } bad{0x02030010, 0x01070103 << 0, 0, 0}, ok{0x02030010, 1u << 24 | 7u << 16 | 104u << 4, 0, 0};
