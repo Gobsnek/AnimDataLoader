@@ -25,7 +25,8 @@ Install the main file with your mod manager and start the game through SKSE. The
 [*][b]BSA files:[/b] copies inside archives are read with every mod manager.
 [*][b]Manual installation:[/b] if one mod overwrote the loose files of another, the first copy is gone and cannot be read. Use a mod manager for such mods.
 [*]It only adds new creatures. If two mods change the same existing creature, the one that wins in your mod manager is used, as without the plugin. The log names the creatures whose other version was not used.
-[*]It has not been tested together with Nemesis, Pandora or FNIS.
+[*][b]Pandora:[/b] works, tested in game with Mod Organizer 2 and Pandora 5.0.0 preview. Pandora's own files do not contain new creatures, and the plugin adds them back. [b]Give Pandora its own output mod[/b] (its -o option) and let that mod win. Without this, Pandora can overwrite the animationdatasinglefile.txt and animationsetdatasinglefile.txt inside a creature mod. If that happens, reinstall the creature mod.
+[*][b]Nemesis and FNIS:[/b] not tested.
 [/list]
 
 [size=4][b]A creature does not attack?[/b][/size]
@@ -44,6 +45,7 @@ The plugin checks every file before the game sees it. A creature with a mistake 
 [list]
 [*]In game with Mod Organizer 2, version 1.1: three new creatures from three mods that each bring their own full single files, two with loose files and one in a BSA. Only one copy can win. The plugin added the other two creatures, and all three move and attack.
 [*]In the same run, it also added a creature from a mod made for the plugin, with small files only.
+[*]In game together with Pandora: six new creatures from six mods with their own full single files, all added on top of Pandora's output.
 [*]Without the plugin, new creatures whose data is missing do not attack.
 [*]Outside the game: all 429 creature and object projects in the game's own files pass the plugin's checks, and damaged files are skipped without affecting other creatures.
 [/list]

@@ -6,7 +6,7 @@ With AnimDataLoader your mod ships only its own small text files and a one-line 
 
 It covers the animation data only. You still need the creature's HKX files (project, character, behaviour, skeleton, animations), meshes and plugin records.
 
-From version 1.1 on, the plugin also reads full single files from mods that ship them, so an existing mod does not have to change. The small files are still the better choice for a new mod: they work with every mod manager and with manual installs, take a few KB and never hide another mod's files.
+From version 1.1 on, the plugin also reads full single files from mods that ship them, so an existing mod does not have to change. The small files are still the better choice for a new mod: they work with every mod manager and with manual installs, take a few KB and never hide another mod's files. Loose single files can also be overwritten by Pandora if a player has not given it its own output mod. Small files, and single files inside a BSA, are safe from that.
 
 ## What to ship
 

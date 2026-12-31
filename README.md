@@ -12,7 +12,7 @@ An SKSE64 plugin for Skyrim Special Edition 1.7.104 that lets several new creatu
 
 `tests/test.cpp` checks that all 429 vanilla projects pass the strict checks, that damaged files are rejected without affecting other creatures, the warnings, the stream and the call patch. `tests/full.cpp` covers full files of other mods: finding them in Mod Organizer 2, Vortex and archives, conflicts, and damaged files. `tests/host/host.cpp` is a stand-in for the game: it loads the finished DLL, calls the two patched addresses and writes the result.
 
-Version 1.1.0 was also run in Skyrim 1.7.104 with Mod Organizer 2: three creature mods with their own full single files (two loose, one in a BSA) and one with small files, all added in one run, and the three creatures with full files move and attack. Vortex is only tested with a simulated setup, and other animation tools such as Pandora and Nemesis are not tested yet.
+Version 1.1.0 was also run in Skyrim 1.7.104 with Mod Organizer 2: three creature mods with their own full single files (two loose, one in a BSA) and one with small files, all added in one run, and the three creatures with full files move and attack. Vortex is only tested with a simulated setup, and Nemesis and FNIS are not tested. With Pandora 5.0.0 preview, the plugin added six creatures from six mods on top of Pandora's output. Pandora needs its own output mod: otherwise it can overwrite the loose single files inside a creature mod.
 
 ## How it works
 - The game loads each single file in one function, through one call to its file open function: `SkyrimSE.exe+0x53ecbe` (data) and `+0x542db4` (sets). Address Library IDs: loaders 32571 and 32624, open function 69839 at `+0xeceac0`.
